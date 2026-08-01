@@ -1,0 +1,273 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+model User {
+  id            String         @id @default(uuid())
+  email         String         @unique
+  password      String
+  name          String
+  role          String         @default("VENDOR") // "ADMIN" or "VENDOR"
+  mobile        String?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  vendor        Vendor?
+  notifications Notification[]
+}
+
+model Vendor {
+  id                  String        @id @default(uuid())
+  userId              String?       @unique
+  user                User?         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  vendorId            String        @unique // e.g. TMC-VND-2026-042
+  name                String
+  legalName           String?
+  businessCategory    String
+  contactMobile       String
+  contactEmail        String
+  registrationStatus  String        @default("active") // "active", "under_review", "pending_documents", "suspended"
+  currentLocation     String
+  preferredWard       String
+  riskScore           Float         @default(15.0)
+  permitStatus        String        @default("not_applied") // "not_applied", "pending_review", "valid", "renewal_due", "expired", "rejected", "renewal_requested"
+  permitNumber        String?
+  permitIssueDate     String?
+  permitExpiryDate    String?
+  renewalStatus       String?       // "none", "requested", "under_review", "approved", "rejected", "docs_requested"
+  renewalRequestedAt  String?
+  annualFeeINR        Float         @default(0)
+  qrCodeId            String?
+  allocatedZoneId     String?
+  allocatedZoneName   String?
+  allocatedSlotNumber String?
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
+  applications        Application[]
+  allocations         Allocation[]
+  payments            Payment[]
+  documents           Document[]
+  contracts           Contract[]
+  complaints          Complaint[]
+}
+
+model Market {
+  id         String   @id @default(uuid())
+  name       String
+  wardId     String
+  wardName   String
+  wardNumber Int
+  createdAt  DateTime @default(now())
+}
+
+model Zone {
+  id                String        @id @default(uuid())
+  zoneId            String        @unique // e.g. z-chalai-central
+  zoneName          String
+  wardId            String
+  wardName          String
+  wardNumber        Int
+  latitude          Float
+  longitude         Float
+  capacity          Int
+  occupied          Int
+  available         Int
+  footfall          String // "Very High", "High", "Medium", "Low"
+  demandScore       Int // 0-100
+  riskLevel         String // "Low", "Medium", "High", "Critical"
+  status            String // "available", "moderate", "high_demand", "restricted", "cluster"
+  allowedCategories String // JSON string array or comma separated
+  allowedTimings    String
+  dailyFeeINR       Float
+  description       String
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+  allocations       Allocation[]
+  applications      Application[]
+  stalls            Stall[]
+  contracts         Contract[]
+}
+
+model Stall {
+  id                  String       @id @default(uuid())
+  stallNumber         String       @unique // e.g. Slot #B-14
+  zoneId              String
+  zone                Zone         @relation(fields: [zoneId], references: [id], onDelete: Cascade)
+  status              String       @default("AVAILABLE") // "AVAILABLE", "OCCUPIED", "MAINTENANCE"
+  allocatedToVendorId String?
+  createdAt           DateTime     @default(now())
+  updatedAt           DateTime     @updatedAt
+  allocations         Allocation[]
+}
+
+model Location {
+  id            String   @id @default(uuid())
+  locationId    String   @unique
+  locationName  String
+  wardName      String
+  latitude      Float
+  longitude     Float
+  locationType  String
+  footfallLevel String
+  accessibility String
+  restrictions  String
+  createdAt     DateTime @default(now())
+}
+
+model Application {
+  id                String   @id @default(uuid())
+  appId             String   @unique // e.g. APP-TMC-2026-081
+  vendorId          String
+  vendor            Vendor   @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  requestedZoneId   String?
+  zone              Zone?    @relation(fields: [requestedZoneId], references: [id], onDelete: SetNull)
+  requestedZoneName String
+  wardName          String
+  title             String
+  status            String   @default("SUBMITTED") // "DRAFT", "SUBMITTED", "IN_REVIEW", "APPROVED", "REJECTED", "REQUEST_CHANGES"
+  assignedSlot      String?
+  submittedDate     String
+  comments          String?
+  
+  // Detailed Application Form Fields
+  applicantName     String?
+  applicantPhone    String?
+  applicantEmail    String?
+  aadhaarNumber     String?
+  address           String?
+  businessType      String?
+  category          String?
+  preferredWard     String?
+  preferredLocation String?
+  stallSize         String?
+  operatingHours    String?
+
+  documents         Document[]
+
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+}
+
+model Allocation {
+  id              String   @id @default(uuid())
+  allocationId    String   @unique // e.g. ALC-TMC-2026-01
+  vendorId        String
+  vendor          Vendor   @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  zoneId          String
+  zone            Zone     @relation(fields: [zoneId], references: [id], onDelete: Cascade)
+  stallId         String?
+  stall           Stall?   @relation(fields: [stallId], references: [id], onDelete: SetNull)
+  allocationScore Int
+  reasons         String // JSON array string
+  status          String   @default("allocated") // "allocated", "revoked", "pending_review"
+  allocationDate  String
+  slotNumber      String
+  allocatedBy     String
+  createdAt       DateTime @default(now())
+}
+
+model Payment {
+  id            String   @id @default(uuid())
+  transactionId String   @unique // e.g. TXN-TMC-2026-901
+  vendorId      String
+  vendor        Vendor   @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  date          String
+  amountINR     Float
+  status        String   @default("COMPLETED") // "COMPLETED", "PENDING", "FAILED"
+  paymentType   String
+  receiptNumber String
+  paymentMethod String
+  createdAt     DateTime @default(now())
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  vendorId  String?
+  title     String
+  content   String
+  severity  String   @default("info") // "info", "success", "warning", "danger"
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+model Complaint {
+  id           String   @id @default(uuid())
+  complaintId  String   @unique // e.g. CMP-TMC-2026-001
+  vendorId     String
+  vendor       Vendor   @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  category     String   // "Permit", "Spot Allocation", "Payment", "Harassment", "Technical Issue", "Renewal", "Other"
+  subject      String
+  description  String
+  status       String   @default("Submitted") // "Submitted", "Under Review", "In Progress", "Resolved", "Rejected"
+  priority     String   @default("Medium") // "Low", "Medium", "High", "Urgent"
+  assignedTo   String?  @default("Unassigned")
+  wardName     String?
+  officerReply String?
+  documents    String?  // JSON array string of file paths or names
+  submittedAt  DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model OtpVerification {
+  id        String   @id @default(uuid())
+  target    String   // email or mobile
+  otp       String   // 6-digit code
+  attempts  Int      @default(0)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+}
+
+model Document {
+  id            String       @id @default(uuid())
+  vendorId      String
+  vendor        Vendor       @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  applicationId String?
+  application   Application? @relation(fields: [applicationId], references: [id], onDelete: SetNull)
+  docType       String // "AADHAAR", "PHOTO", "TRADE_LICENSE", "SUPPORTING_DOC"
+  fileName      String
+  filePath      String
+  fileSize      Int
+  status        String       @default("PENDING") // "PENDING", "VERIFIED", "REJECTED"
+  uploadedAt    DateTime     @default(now())
+}
+
+model Contract {
+  id           String   @id @default(uuid())
+  contractId   String   @unique // e.g. CNT-TMC-2026-001
+  vendorId     String
+  vendor       Vendor   @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  zoneId       String?
+  zone         Zone?    @relation(fields: [zoneId], references: [id], onDelete: SetNull)
+  startDate    String
+  endDate      String
+  status       String   @default("ACTIVE") // "DRAFT", "SUBMITTED", "IN_REVIEW", "APPROVED", "ACTIVE", "EXPIRED", "CANCELLED"
+  annualFeeINR Float
+  terms        String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model ScoringRule {
+  id          String   @id @default(uuid())
+  key         String   @unique
+  name        String
+  weight      Float
+  category    String   @default("GENERAL")
+  description String
+  updatedAt   DateTime @updatedAt
+}
+
+model AuditLog {
+  id             String   @id @default(uuid())
+  action         String
+  performedBy    String
+  targetResource String
+  details        String
+  createdAt      DateTime @default(now())
+}
